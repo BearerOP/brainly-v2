@@ -2,7 +2,7 @@ import { Request, Response, Router } from "express";
 import { AuthSchema } from "../types/Schemas";
 import dotenv from "dotenv";
 import { UsersModel } from "../db/db";
-import { SESSION_LENGTH } from "../middleware/authMiddleware";
+import { authMiddleware, SESSION_LENGTH } from "../middleware/authMiddleware";
 import { connectGoogle, findByEmail, findByLogin, isEmail, readConnectToken, sameText } from "../utils/accounts";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -141,5 +141,26 @@ UserRouter.post("/login", async (req: Request, res: Response) => {
       message: "Internal Server Error",
     });
     return;
+  }
+});
+
+/** Who is signed in. A token for an account that no longer exists is not a sign-in. */
+UserRouter.get("/me", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const user = await UsersModel.findById(req.userId);
+    if (!user) {
+      res.status(401).json({ message: "This account no longer exists. Please sign in again." });
+      return;
+    }
+    res.status(200).json({
+      username: user.username,
+      name: user.name ?? null,
+      email: user.email ?? (isEmail(user.username) ? user.username : null),
+      hasPassword: !!user.password,
+      hasGoogle: !!user.googleId,
+    });
+  } catch (error) {
+    console.error('[Me] Error:', error);
+    res.status(500).json({ message: "Internal Server Error" });
   }
 });
