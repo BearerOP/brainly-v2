@@ -6,6 +6,7 @@ import { BrainRouter } from './routes/BrainRouter'
 import { GoogleAuthRouter } from './routes/GoogleAuthRouter'
 import { ExtractRouter } from './routes/ExtractRouter'
 import cors from 'cors'
+import { connectDb } from './db/db'
 dotenv.config()
 
 const PORT = process.env.PORT || 3000
@@ -21,6 +22,18 @@ app.use(cors({
 }))
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ extended: true, limit: '50mb' }))
+
+// Every route below reads or writes the database. Wait for the connection here, and say so when it
+// cannot be made, so one failed attempt costs one request and not every request after it.
+app.use(['/v1', '/api/auth'], async (_req, res, next) => {
+    try {
+        await connectDb()
+        next()
+    } catch {
+        res.status(503).json({ message: "Query can't reach its database right now. Please try again in a moment." })
+    }
+})
+
 app.use('/v1/user', UserRouter) 
 app.use('/v1/content', ContentRouter)
 app.use('/v1/brain', BrainRouter)
