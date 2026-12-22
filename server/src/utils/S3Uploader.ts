@@ -1,6 +1,7 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import path from "path";
 import { randomUUID } from "crypto";
+import { put } from "@vercel/blob";
 
 const s3Client = new S3Client({
     region: process.env.AWS_REGION || "ap-south-1",
@@ -9,6 +10,34 @@ const s3Client = new S3Client({
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
     },
 });
+
+/**
+ * Saves an image and returns its public address. Uses Vercel Blob when the
+ * project has a store linked (BLOB_READ_WRITE_TOKEN is set), otherwise S3.
+ */
+async function store(fileName: string, body: Buffer, contentType: string): Promise<string> {
+    const prefix = process.env.AWS_S3_PREFIX || "previews/";
+    const key = `${prefix}${fileName}`;
+
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const blob = await put(key, body, { access: "public", contentType });
+        return blob.url;
+    }
+
+    const bucket = process.env.AWS_S3_BUCKET || "querysecondbrain";
+    await s3Client.send(
+        new PutObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            Body: body,
+            ContentType: contentType,
+        })
+    );
+
+    const region = process.env.AWS_REGION || "ap-south-1";
+    const encodedKey = key.split('/').map(segment => encodeURIComponent(segment)).join('/');
+    return `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;
+}
 
 export async function uploadImageFromUrl(imageUrl: string): Promise<string | null> {
     if (!imageUrl) return null;
@@ -25,23 +54,7 @@ export async function uploadImageFromUrl(imageUrl: string): Promise<string | nul
 
         const extension = path.extname(new URL(imageUrl).pathname) || ".jpg";
         const fileName = `${randomUUID()}${extension}`;
-        const bucket = process.env.AWS_S3_BUCKET || "querysecondbrain";
-        const prefix = process.env.AWS_S3_PREFIX || "previews/";
-
-        const key = `${prefix}${fileName}`;
-
-        await s3Client.send(
-            new PutObjectCommand({
-                Bucket: bucket,
-                Key: key,
-                Body: buffer,
-                ContentType: contentType,
-            })
-        );
-
-        const region = process.env.AWS_REGION || "ap-south-1";
-        const encodedKey = key.split('/').map(segment => encodeURIComponent(segment)).join('/');
-        const publicUrl = `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;
+        const publicUrl = await store(fileName, buffer, contentType);
 
         console.log(`[S3Uploader] Successfully uploaded to: ${publicUrl}`);
         return publicUrl;
@@ -65,23 +78,7 @@ export async function uploadImageFromBase64(base64Data: string, mimeType: string
 
         const extension = mimeType.split('/')[1] || "jpg";
         const fileName = `${randomUUID()}.${extension}`;
-        const bucket = process.env.AWS_S3_BUCKET || "querysecondbrain";
-        const prefix = process.env.AWS_S3_PREFIX || "previews/";
-
-        const key = `${prefix}${fileName}`;
-
-        await s3Client.send(
-            new PutObjectCommand({
-                Bucket: bucket,
-                Key: key,
-                Body: buffer,
-                ContentType: mimeType,
-            })
-        );
-
-        const region = process.env.AWS_REGION || "ap-south-1";
-        const encodedKey = key.split('/').map(segment => encodeURIComponent(segment)).join('/');
-        const publicUrl = `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;
+        const publicUrl = await store(fileName, buffer, mimeType);
 
         console.log(`[S3Uploader] Successfully uploaded base64 to: ${publicUrl}`);
         return publicUrl;
