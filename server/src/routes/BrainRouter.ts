@@ -19,6 +19,15 @@ BrainRouter.post("/share", authMiddleware, async (req: Request, res: Response) =
         const shareLink = parsed.data.share;
         const userId = req.userId as string;
 
+        if (!shareLink) {
+            await LinksModel.deleteOne({ userId });
+
+            res.status(200).json({
+                message: "Share link has been disabled.",
+            });
+            return;
+        }
+
         const content = await ContentModel.findOne({ userId });
 
         if (!content) {
@@ -28,31 +37,32 @@ BrainRouter.post("/share", authMiddleware, async (req: Request, res: Response) =
             return;
         }
 
-        if (shareLink) {
-            const hash = crypto.createHash("sha256").update(userId! + Date.now()).digest("hex");
+        // Asking again returns the same link: a new one each time would break the link already sent to people
+        const existing = await LinksModel.findOne({ userId });
+        const hash = existing?.hash ?? crypto.createHash("sha256").update(userId! + Date.now()).digest("hex");
+        if (!existing) await LinksModel.create({ hash, userId });
 
-            const linkCreated = await LinksModel.findOneAndUpdate(
-                { userId },
-                { hash, userId },
-                { upsert: true, new: true }
-            );
-
-            res.status(200).json({
-                message: `Share link enabled for ${linkCreated.userId}`,
-                link: linkCreated.hash,
-            });
-            return;
-        } else {
-            await LinksModel.deleteOne({ userId });
-
-            res.status(200).json({
-                message: "Share link has been disabled.",
-            });
-            return;
-        }
+        res.status(200).json({
+            message: `Share link enabled for ${userId}`,
+            link: hash,
+        });
+        return;
 
     } catch (e) {
         console.error("Error in /share:", e);
+        res.status(500).json({
+            message: "Internal Server Error in /share",
+        });
+    }
+});
+
+/** Whether the signed-in person's collection is shared, and its link. Has to sit above "/:shareLink". */
+BrainRouter.get("/share", authMiddleware, async (req: Request, res: Response) => {
+    try {
+        const link = await LinksModel.findOne({ userId: req.userId });
+        res.status(200).json({ link: link?.hash ?? null });
+    } catch (e) {
+        console.error("Error in GET /share:", e);
         res.status(500).json({
             message: "Internal Server Error in /share",
         });
