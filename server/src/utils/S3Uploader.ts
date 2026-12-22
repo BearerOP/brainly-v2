@@ -1,6 +1,6 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import path from "path";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "crypto";
 
 const s3Client = new S3Client({
     region: process.env.AWS_REGION || "ap-south-1",
@@ -24,7 +24,7 @@ export async function uploadImageFromUrl(imageUrl: string): Promise<string | nul
         const contentType = response.headers.get("content-type") || "image/jpeg";
 
         const extension = path.extname(new URL(imageUrl).pathname) || ".jpg";
-        const fileName = `${uuidv4()}${extension}`;
+        const fileName = `${randomUUID()}${extension}`;
         const bucket = process.env.AWS_S3_BUCKET || "querysecondbrain";
         const prefix = process.env.AWS_S3_PREFIX || "previews/";
 
@@ -64,7 +64,7 @@ export async function uploadImageFromBase64(base64Data: string, mimeType: string
         const buffer = Buffer.from(base64Content, 'base64');
 
         const extension = mimeType.split('/')[1] || "jpg";
-        const fileName = `${uuidv4()}.${extension}`;
+        const fileName = `${randomUUID()}.${extension}`;
         const bucket = process.env.AWS_S3_BUCKET || "querysecondbrain";
         const prefix = process.env.AWS_S3_PREFIX || "previews/";
 

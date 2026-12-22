@@ -69,3 +69,4 @@ Thumbs.db
 # Uploads (if you have file uploads)
 uploads/
 temp/
+.vercel

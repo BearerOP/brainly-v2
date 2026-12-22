@@ -2,7 +2,8 @@ import mongoose, { model, Schema, Types } from "mongoose";
 import dotenv from "dotenv";
 
 dotenv.config();
-mongoose.connect(process.env.MONGO_URL!);
+// A database that is down must not take the whole server with it: routes that need it fail, the rest answer
+mongoose.connect(process.env.MONGO_URL!).catch((error) => console.error("MongoDB connection failed:", error.message));
 
 const UserSchema = new Schema({
   username: { type: String, required: true, unique: true },

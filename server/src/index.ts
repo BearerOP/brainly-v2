@@ -13,8 +13,11 @@ const PORT = process.env.PORT || 3000
 const app = express()
 app.set('trust proxy', 1)
 
+// The site calls the API on its own origin (Vercel forwards /v1 and /api here), so CORS only
+// matters for local development and any extra origins named in CORS_ORIGINS (comma-separated).
+const extraOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean)
 app.use(cors({
-    origin: ['https://query.bearerop.live', 'https://secondbrain-fe.vercel.app', 'http://localhost:5173', 'http://localhost:8080', 'http://localhost:4173', 'https://id-preview--fac48524-3e2f-4c80-94c6-2f03bdf252c4.lovable.app']
+    origin: ['https://query.bearerop.in', 'http://localhost:5173', 'http://localhost:8080', 'http://localhost:4173', ...extraOrigins]
 }))
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ extended: true, limit: '50mb' }))
