@@ -2,6 +2,7 @@ import { Request, Response, Router } from "express";
 import { AuthSchema } from "../types/Schemas";
 import dotenv from "dotenv";
 import { UsersModel } from "../db/db";
+import { SESSION_LENGTH } from "../middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
@@ -74,7 +75,8 @@ UserRouter.post("/login", async (req: Request, res: Response) => {
             {
               id: existingUser._id,
             },
-            process.env.JWT_SECRET! as string
+            process.env.JWT_SECRET! as string,
+            { expiresIn: SESSION_LENGTH }
           );
           res.status(200).json({
             message: "Login Succesful, token set",

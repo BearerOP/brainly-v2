@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { UsersModel } from "../db/db";
+import { SESSION_LENGTH } from "../middleware/authMiddleware";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 
@@ -79,7 +80,7 @@ GoogleAuthRouter.get("/callback/google", (req, res) => {
             const accessToken = jwt.sign(
                 { id: user._id },
                 process.env.JWT_SECRET!,
-                { expiresIn: '1h' }
+                { expiresIn: SESSION_LENGTH }
             );
 
             const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -107,7 +108,7 @@ GoogleAuthRouter.post("/refresh", (req, res) => {
             const newAccessToken = jwt.sign(
                 { id: user._id },
                 process.env.JWT_SECRET!,
-                { expiresIn: '1h' }
+                { expiresIn: SESSION_LENGTH }
             );
 
             res.json({ accessToken: newAccessToken });
