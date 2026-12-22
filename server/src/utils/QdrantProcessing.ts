@@ -20,7 +20,7 @@ const VECTOR_SIZE = 1024;
 /**
  * Ensures the Qdrant collection exists, creating it if necessary
  */
-const ensureCollectionExists = async (): Promise<void> => {
+const createCollectionIfMissing = async (): Promise<void> => {
     try {
         const response = await client.getCollections();
         const collectionNames = response.collections.map(c => c.name);
@@ -52,6 +52,18 @@ const ensureCollectionExists = async (): Promise<void> => {
     }
 };
 
+// Checked once per running server, not on every search: the check is two round trips to the
+// vector store. A failed check is forgotten, so the next request tries again.
+let collectionReady: Promise<void> | null = null;
+const ensureCollectionExists = (): Promise<void> => {
+    if (!collectionReady) {
+        collectionReady = createCollectionIfMissing().catch((error) => {
+            collectionReady = null;
+            throw error;
+        });
+    }
+    return collectionReady;
+};
 
 export const QdrantUpsertPoints = async (data: ContentType, userId?: string) => {
     const payload = cleanPayload(data);
@@ -126,7 +138,8 @@ export const QdrantSearch = async (
         }
 
         const response = await client.search(COLLECTION_NAME, searchParams);
-        return response.map(r => r.id);
+        // Best first, with the similarity score so the caller can drop weak matches
+        return response.map(r => ({ id: String(r.id), score: r.score }));
     } catch (error) {
         console.error("Error searching for points:", error);
         throw error;

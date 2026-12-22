@@ -1,9 +1,10 @@
 import { Request, Response, Router } from "express";
 import { authMiddleware } from "../middleware/authMiddleware";
-import { ContentIdSchema, ContentSchema, ReorderSchema } from "../types/Schemas";
+import { ContentIdSchema, ContentSchema, ReorderSchema, SearchSchema } from "../types/Schemas";
 import { ContentModel } from "../db/db";
 import { ProcessTags } from "../utils/ProcessTag";
-import { QdrantDelete, QdrantSearch, QdrantUpsertPoints } from "../utils/QdrantProcessing";
+import { QdrantDelete, QdrantUpsertPoints } from "../utils/QdrantProcessing";
+import { searchContent } from "../utils/search";
 
 export const ContentRouter = Router();
 
@@ -207,36 +208,18 @@ ContentRouter.put('/reorder', authMiddleware, async (req: Request, res: Response
     }
 });
 
-ContentRouter.post('/search', authMiddleware, async (req, res) => {
+ContentRouter.post('/search', authMiddleware, async (req: Request, res: Response) => {
     try {
-        const searchQuery = req.body.search
-        if (!searchQuery) {
-            res.status(400).json({ message: "Search query is required" });
+        const { success, data, error } = SearchSchema.safeParse(req.body);
+        if (!success) {
+            res.status(400).json({ message: error.errors[0]?.message || "Search query is required", errors: error.errors });
             return;
         }
 
-        const qdrantIds = await QdrantSearch(searchQuery, req.userId) as string[];
-
-        const documents = await ContentModel.find({
-            contentId: { $in: qdrantIds }
-        });
-
-        const searchResults = qdrantIds.map(id => {
-            const doc = documents.find(d => d.contentId === id);
-            if (!doc) return null;
-            return {
-                contentId: doc.contentId,
-                title: doc.title,
-                link: doc.link,
-                type: doc.type,
-                tags: doc.tags,
-                createdAt: doc.createdAt,
-                extractedMetadata: doc.extractedMetadata,
-            };
-        }).filter(Boolean);
+        const searchResults = await searchContent(data.search, req.userId as string);
 
         res.status(200).json({
-            search: searchResults || []
+            search: searchResults
         });
     } catch (e) {
         console.error("Error searching content:", e);
