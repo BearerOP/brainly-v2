@@ -13,7 +13,7 @@ const UserSchema = new Schema({
   refreshToken: { type: String },
 });
 
-export const contentTypes = ["image", "video", "article", "audio", "product", "youtube", "social", "link"] as const;
+export const contentTypes = ["image", "video", "article", "audio", "product", "youtube", "social", "link", "portfolio"] as const;
 const ContentSchema = new Schema({
   link: {
     type: String,

@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { isPublicHttpUrl } from './urls';
 
 export interface FetchResult {
     text: string;
@@ -10,7 +11,7 @@ export interface FetchResult {
  * Returns { text (max ~8000 chars), ogImage (url or null) }
  */
 export const fetchUrlContent = async (url: string): Promise<FetchResult> => {
-    if (!url || !url.startsWith('http')) return { text: '', ogImage: null };
+    if (!url || !isPublicHttpUrl(url)) return { text: '', ogImage: null };
 
     // For direct image URLs — return the URL itself as the preview
     if (/\.(jpg|jpeg|png|gif|webp|svg|avif)(\?.*)?$/i.test(url)) {

@@ -2,6 +2,7 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import path from "path";
 import { randomUUID } from "crypto";
 import { put } from "@vercel/blob";
+import { isPublicHttpUrl } from "./urls";
 
 const s3Client = new S3Client({
     region: process.env.AWS_REGION || "ap-south-1",
@@ -40,10 +41,11 @@ async function store(fileName: string, body: Buffer, contentType: string): Promi
 }
 
 export async function uploadImageFromUrl(imageUrl: string): Promise<string | null> {
-    if (!imageUrl) return null;
+    // The address comes from the saved page's own markup, so it is checked like any other link
+    if (!imageUrl || !isPublicHttpUrl(imageUrl)) return null;
 
     try {
-        const response = await fetch(imageUrl);
+        const response = await fetch(imageUrl, { signal: AbortSignal.timeout(10000) });
         if (!response.ok) {
             console.error(`[S3Uploader] Failed to fetch image: ${response.statusText}`);
             return null;

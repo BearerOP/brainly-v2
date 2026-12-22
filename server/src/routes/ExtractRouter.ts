@@ -3,18 +3,46 @@ import { authMiddleware } from "../middleware/authMiddleware";
 import { extractMetadata, ExtractInput } from "../utils/MetadataExtractor";
 import { fetchUrlContent } from "../utils/urlFetcher";
 import { uploadImageFromUrl, uploadImageFromBase64 } from "../utils/S3Uploader";
+import { ExtractSchema, MAX_IMAGE_BYTES } from "../types/Schemas";
+import { isPublicHttpUrl, normalizeUrl } from "../utils/urls";
 
 export const ExtractRouter = Router();
 
 ExtractRouter.post('/', authMiddleware, async (req: Request, res: Response) => {
     try {
-        const { url, raw_content, user_tags, user_notes, base64_image, image_mime_type } = req.body;
-
-        if (!url && !raw_content && !base64_image) {
+        const parsed = ExtractSchema.safeParse(req.body);
+        if (!parsed.success) {
             res.status(400).json({
-                message: "Provide a url, raw_content, or base64_image to extract metadata from",
+                success: false,
+                message: parsed.error.errors[0]?.message || "Error in inputs",
+                errors: parsed.error.errors,
             });
             return;
+        }
+        const { raw_content, user_tags, user_notes, image_mime_type } = parsed.data;
+
+        // "example.com" is accepted and read as https://example.com
+        const url = parsed.data.url ? normalizeUrl(parsed.data.url) : undefined;
+        if (url && !isPublicHttpUrl(url)) {
+            res.status(400).json({
+                success: false,
+                message: "Enter a valid link, such as https://example.com",
+            });
+            return;
+        }
+
+        const base64_image = parsed.data.base64_image?.includes("base64,")
+            ? parsed.data.base64_image.split("base64,")[1]
+            : parsed.data.base64_image;
+        if (base64_image) {
+            if (!/^[A-Za-z0-9+/=\s]+$/.test(base64_image)) {
+                res.status(400).json({ success: false, message: "The image could not be read. Try another file." });
+                return;
+            }
+            if (Math.floor(base64_image.length * 3 / 4) > MAX_IMAGE_BYTES) {
+                res.status(413).json({ success: false, message: "Maximum image size is 3MB." });
+                return;
+            }
         }
 
         let fetched_content = '';
@@ -49,7 +77,7 @@ ExtractRouter.post('/', authMiddleware, async (req: Request, res: Response) => {
         const input: ExtractInput = {
             url: url ?? undefined,
             raw_content: raw_content ?? undefined,
-            user_tags: Array.isArray(user_tags) ? user_tags : [],
+            user_tags,
             user_notes: user_notes ?? undefined,
             fetched_content,
             image_base64: base64_image,
@@ -83,7 +111,6 @@ ExtractRouter.post('/', authMiddleware, async (req: Request, res: Response) => {
         res.status(status).json({
             success: false,
             message,
-            error: error.message || String(error),
         });
     }
 });
