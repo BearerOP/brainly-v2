@@ -4,6 +4,13 @@ import Groq from 'groq-sdk';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
+// Providers retire models often, and a retired name fails every request. The
+// Gemini default is an alias that follows the current model; all three can be
+// changed from the environment without a deploy of new code.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b';
+
 export interface ExtractInput {
     url?: string;
     raw_content?: string;
@@ -123,7 +130,7 @@ export const extractMetadata = async (input: ExtractInput): Promise<ExtractedMet
         if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY missing');
 
         const model = genAI.getGenerativeModel({
-            model: 'gemini-2.0-flash',
+            model: GEMINI_MODEL,
             generationConfig: {
                 responseMimeType: 'application/json',
                 temperature: 0.2,
@@ -152,7 +159,7 @@ export const extractMetadata = async (input: ExtractInput): Promise<ExtractedMet
         }
 
         try {
-            console.log('[MetadataExtractor] Attempting extraction with Groq (Llama 3.2 Vision)...');
+            console.log('[MetadataExtractor] Attempting extraction with Groq...');
 
             const messages: any[] = [
                 { role: 'system', content: 'You are a metadata extraction expert. Return only valid JSON.' }
@@ -175,7 +182,7 @@ export const extractMetadata = async (input: ExtractInput): Promise<ExtractedMet
 
             const completion = await groq.chat.completions.create({
                 messages,
-                model: input.image_base64 ? 'llama-3.2-90b-vision-preview' : 'llama-3.3-70b-versatile',
+                model: input.image_base64 ? GROQ_VISION_MODEL : GROQ_MODEL,
                 response_format: { type: 'json_object' },
                 temperature: 0.2,
             });
