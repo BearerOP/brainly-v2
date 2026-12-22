@@ -159,3 +159,13 @@ export const QdrantDelete = async (contentId: string) => {
         throw error;
     }
 }
+
+/** Hands every saved link of one account to another, when two accounts turn out to be one person. */
+export const QdrantMoveUser = async (fromUserId: string, toUserId: string) => {
+    await ensureCollectionExists();
+    await client.setPayload(COLLECTION_NAME, {
+        payload: { userId: toUserId },
+        filter: { must: [{ key: 'userId', match: { value: fromUserId } }] },
+        wait: true,
+    });
+}

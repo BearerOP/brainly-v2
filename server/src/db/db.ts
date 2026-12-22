@@ -7,6 +7,8 @@ mongoose.connect(process.env.MONGO_URL!).catch((error) => console.error("MongoDB
 
 const UserSchema = new Schema({
   username: { type: String, required: true, unique: true },
+  // What Google calls the person. Only used to greet them
+  name: { type: String },
   email: { type: String, unique: true, sparse: true },
   password: { type: String },
   googleId: { type: String, unique: true, sparse: true },
